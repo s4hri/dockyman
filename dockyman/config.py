@@ -12,7 +12,7 @@ from typing import List, Optional
 import yaml
 
 from . import __version__
-from jinja2 import Environment, FileSystemLoader, StrictUndefined, UndefinedError
+from jinja2 import Environment, FileSystemLoader, StrictUndefined, Undefined, UndefinedError
 
 
 @dataclass
@@ -248,6 +248,22 @@ def _load_generic_yaml_vars(path: Path) -> dict:
     return {k: _to_ns(v) for k, v in data.items()}
 
 
+_YAML_COMMENT_RE = re.compile(r'^\s*#.*$', re.MULTILINE)
+
+
+class _StripCommentLoader(FileSystemLoader):
+    """FileSystemLoader that strips YAML comment lines before Jinja2 processes them.
+
+    This prevents ``{{ expressions }}`` inside YAML comments in included
+    files from being evaluated as Jinja2 templates.
+    """
+
+    def get_source(self, environment, template):
+        contents, filename, uptodate = super().get_source(environment, template)
+        stripped = _YAML_COMMENT_RE.sub('', contents)
+        return stripped, filename, uptodate
+
+
 def _extract_vars_file_paths(text: str, config_dir: Path) -> list[Path]:
     """Extract project.vars_files (or legacy vars_file / inventory) from raw dockyman.yaml.
 
@@ -279,11 +295,32 @@ def render_config(config_path: str = "dockyman.yaml") -> str:
 
     raw_text = config_path_obj.read_text()
 
-    # 1. Tell Jinja where to look for files (needed for {% import %} / {% include %})
-    env = Environment(loader=FileSystemLoader(config_path_obj.parent), undefined=StrictUndefined)
+    # _StripCommentLoader strips YAML comment lines from included files so that
+    # {{ expressions }} inside comments are never evaluated by Jinja2.
+    loader = _StripCommentLoader(str(config_path_obj.parent))
 
-    # 2. Load vars_file(s) and populate Jinja2 globals (later files override earlier ones).
-    vars_file_paths = _extract_vars_file_paths(raw_text, config_path_obj.parent)
+    # Pass 1: resolve {% include %} (and other block-level Jinja tags) WITHOUT
+    # evaluating {{ }} expressions.  By using placeholder variable delimiters
+    # that never appear in YAML, {{ }} blocks pass through as literal text.
+    # This gives us the fully-inlined YAML with all Jinja expressions intact,
+    # regardless of whether dockyman.yaml is a plain file or a pure {% include %}.
+    _pass1_env = Environment(
+        loader=loader,
+        variable_start_string="<<<__DOCKYMAN__",
+        variable_end_string="__DOCKYMAN__>>>",
+        undefined=Undefined,
+    )
+    _pass1_env.globals["env"] = os.environ
+    _pass1_text = _pass1_env.from_string(raw_text).render()
+
+    # 1. Extract vars_file paths and global vars from the fully-inlined template.
+    #    {{ }} expressions are still present as literal text so _escape_jinja
+    #    captures them correctly for later resolution.
+    vars_file_paths = _extract_vars_file_paths(_pass1_text, config_path_obj.parent)
+    raw_global_vars = _extract_global_vars(_pass1_text)
+
+    # 2. Build the main rendering environment and load vars_files into globals.
+    env = Environment(loader=loader, undefined=StrictUndefined)
     env.globals["env"] = os.environ
     for vf_path in vars_file_paths:
         if vf_path.exists():
@@ -292,15 +329,15 @@ def render_config(config_path: str = "dockyman.yaml") -> str:
             else:
                 env.globals.update(_load_generic_yaml_vars(vf_path))
 
-    # 2b. Extract and resolve project-level global vars ({{ key }} in any field).
-    raw_global_vars = _extract_global_vars(raw_text)
+    # 2b. Resolve project-level global vars now that vars_files are loaded.
+    #     (e.g. {{ all.hosts.worker.ansible_host }} is now resolvable)
     if raw_global_vars:
         env.globals.update(_resolve_global_vars(raw_global_vars, dict(env.globals)))
 
-    # 3. Render the template.
-    # Strip YAML comment lines first so that {{ expressions }} inside comments
-    # are never evaluated by Jinja2 (they have no effect on the parsed output).
-    renderable_text = re.sub(r'^\s*#.*$', '', raw_text, flags=re.MULTILINE)
+    # 3. Final render: includes expand and {{ }} expressions are evaluated with
+    #    the fully-populated env.  Comments in raw_text are stripped here;
+    #    _StripCommentLoader handles comments in included files.
+    renderable_text = _YAML_COMMENT_RE.sub('', raw_text)
     template = env.from_string(renderable_text)
     rendered = template.render()
     # Remove blank lines left behind by stripped comments
