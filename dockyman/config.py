@@ -76,31 +76,17 @@ class Node:
             parts.append(f"DOCKER_HOST={self.docker_host}")
         if self.common_shell_prefix:
             parts.append(self.common_shell_prefix.strip())
-        if command_type == "build":
-            build_prefix = ""
-            if self.build_shell_prefix:
-                build_prefix = self.build_shell_prefix.strip()
-            return " ".join(parts + [build_prefix]) if build_prefix else " ".join(parts)
-        if command_type == "run":
-            run_prefix = ""
-            if self.run_shell_prefix:
-                run_prefix = self.run_shell_prefix.strip()
-            return " ".join(parts + [run_prefix]) if run_prefix else " ".join(parts)
-        if command_type == "pull":
-            pull_prefix = ""
-            if self.pull_shell_prefix:
-                pull_prefix = self.pull_shell_prefix.strip()
-            return " ".join(parts + [pull_prefix]) if pull_prefix else " ".join(parts)
-        if command_type == "push":
-            push_prefix = ""
-            if self.push_shell_prefix:
-                push_prefix = self.push_shell_prefix.strip()
-            return " ".join(parts + [push_prefix]) if push_prefix else " ".join(parts)
-        if command_type == "down":
-            down_prefix = ""
-            if self.down_shell_prefix:
-                down_prefix = self.down_shell_prefix.strip()
-            return " ".join(parts + [down_prefix]) if down_prefix else " ".join(parts)
+
+        specific_map = {
+            "build": self.build_shell_prefix,
+            "run":   self.run_shell_prefix,
+            "pull":  self.pull_shell_prefix,
+            "push":  self.push_shell_prefix,
+            "down":  self.down_shell_prefix,
+        }
+        specific = (specific_map.get(command_type) or "").strip()
+        if specific:
+            parts.append(specific)
 
         return " ".join(parts)
 
@@ -316,8 +302,10 @@ def render_config(config_path: str = "dockyman.yaml") -> str:
     # are never evaluated by Jinja2 (they have no effect on the parsed output).
     renderable_text = re.sub(r'^\s*#.*$', '', raw_text, flags=re.MULTILINE)
     template = env.from_string(renderable_text)
-
-    return template.render()
+    rendered = template.render()
+    # Remove blank lines left behind by stripped comments
+    lines = [line for line in rendered.splitlines() if line.strip()]
+    return "\n".join(lines)
 
 def load_config(config_path: str = "dockyman.yaml") -> Project:
     """Load *dockyman.yaml* and return a :class:`Project`."""

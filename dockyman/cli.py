@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.command == "render":
         try:
             render = render_config(args.file)
-            print(render, "\n")
+            print(render)
             sys.exit(0)
         except Exception as exc:
             print(f"Error: {exc}", file=sys.stderr)
