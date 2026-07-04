@@ -13,7 +13,8 @@ from .ansible import run_playbooks
 from . import logger
 
 
-def _detect_node(node: Node, *, dry_run: bool = False, to_stdout: bool = False) -> bool:
+def _detect_node(node: Node, project: Project | None = None,
+                 *, dry_run: bool = False, to_stdout: bool = False) -> bool:
     """Gather hardware info from a single node. Returns True on success.
 
     When *to_stdout* is True the command output is streamed live to the
@@ -22,7 +23,6 @@ def _detect_node(node: Node, *, dry_run: bool = False, to_stdout: bool = False) 
 
     Assumes the log file has already been initialised by the caller.
     """
-    project = getattr(node, '_project', None)
 
     def _section(title: str) -> None:
         if to_stdout:
@@ -167,7 +167,7 @@ def detect_hardware(project: Project, *, dry_run: bool = False,
             logger.init_log(log_path)
             logger.saved(log_path)
         logger.node_header(node.node_id)
-        if not _detect_node(node, dry_run=dry_run, to_stdout=not project.config_log_dir):
+        if not _detect_node(node, project, dry_run=dry_run, to_stdout=not project.config_log_dir):
             all_ok = False
     return all_ok
 

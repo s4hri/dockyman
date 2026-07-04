@@ -33,7 +33,7 @@ def _expand_for_log(cmd: str) -> str:
     return cmd
 
 
-def _run_shell(cmd: str, cwd: Optional[str] = None, dry_run: bool = False) -> int:
+def _run_shell(cmd: str, cwd: str | None = None, dry_run: bool = False) -> int:
     """Run *cmd* through the shell, streaming output live.
 
     Returns the process exit code.
@@ -100,13 +100,8 @@ def _build_compose_cmd(project: Project, node: Node, action: str, command_type: 
         profiles = node.down_profiles if node.down_profiles is not None else node.run_profiles
         extra_args = node.down_args.strip()
     elif command_type == "config":
-        # All profiles defined for the node, deduplicated, preserving order
-        seen: set[str] = set()
-        profiles = []
-        for p in node.build_profiles + node.run_profiles:
-            if p not in seen:
-                seen.add(p)
-                profiles.append(p)
+        # All profiles defined for the node, deduplicated, preserving order.
+        profiles = list(dict.fromkeys(node.build_profiles + node.run_profiles))
         extra_args = ""
     elif command_type == "config_build":
         profiles = node.build_profiles
@@ -271,7 +266,8 @@ def run(project: Project, dry_run: bool = False, detach: bool = False,
     # ── 0. Log config + hardware info ────────────────────────────────────
     from .hardware import detect_hardware as hw_detect
     if project.config_log_dir:
-        hw_detect(project, dry_run=dry_run, _show_header=False)
+        if not hw_detect(project, dry_run=dry_run, _show_header=False):
+            all_ok = False
         logger.close_log()
 
     # ── 1. Start containers (always detached) ────────────────────────────

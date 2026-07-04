@@ -68,11 +68,12 @@ def _run_playbook(playbook: AnsiblePlaybook, inventory: str,
         print(f"  {logger.YELLOW}[dry-run]{logger.RESET} {cmd_str}")
         return 0
 
-    print(f"  {logger.BOLD}${logger.RESET} {cmd_str}")
     ansible_bin = shutil.which("ansible-playbook")
     if ansible_bin is None:
         print(f"{logger.RED}Error:{logger.RESET} 'ansible-playbook' not found in PATH. Install it with: pip install 'dockyman[ansible]'")
         return 1
+
+    print(f"  {logger.BOLD}${logger.RESET} {cmd_str}")
     result = subprocess.run([ansible_bin] + cmd_parts[1:])
     return result.returncode
 
@@ -148,7 +149,7 @@ def run_playbooks(project: Project,
     # "setup" is the default hook: playbooks with no hook defined run during setup.
     if hook is not None:
         if hook == "setup":
-            playbooks = [p for p in playbooks if p.hook == "setup" or p.hook == ""]
+            playbooks = [p for p in playbooks if p.hook in ("setup", "")]
         else:
             playbooks = [p for p in playbooks if p.hook == hook]
 
