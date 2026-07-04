@@ -8,6 +8,8 @@
 - [Ansible inventory](#ansible-inventory)
 - [CLI reference](#cli-reference)
 - [dockyman.yaml Reference](#dockyamanyaml-reference)
+  - [Profile includes](#profile-includes)
+  - [ansible: settings](#ansible-settings)
 - [Logging](#logging)
 - [Contributing](#contributing)
   - [Creating a release](#creating-a-release)
@@ -275,6 +277,56 @@ dockyman setup
 ## dockyman.yaml Reference
 
 All settings live in a single `dockyman.yaml`. Paths are resolved relative to the location of this file. The file is a Jinja2 template — inventory variables are injected automatically as globals.
+
+### Profile includes
+
+`dockyman.yaml` supports Jinja2 `{% include %}` directives, which lets you split reusable configuration into separate profile files and switch between them by changing a single line.
+
+**Pattern 1 — entire file is an include:**
+
+```yaml
+# dockyman.yaml
+{% include "profiles/singlenode.yaml" %}
+```
+
+The included file must be a complete, valid `dockyman.yaml` fragment. `vars_files`, `vars`, and all other project settings are read from the included file.
+
+**Pattern 2 — partial include inside the project block:**
+
+```yaml
+# dockyman.yaml
+project:
+  name: my_project
+  dockyman_repo: https://github.com/my-org/my-project
+  vars_files:
+    - ansible/inventory.yaml
+    - .env
+
+  {% include "profiles/multinodes.yaml" %}
+```
+
+Here the outer file declares `vars_files` and the included fragment provides the rest of the `project:` block (`vars`, `nodes`, etc.).
+
+**Rendering order**
+
+Includes are resolved in two passes to ensure `vars_files` are loaded before `vars` are evaluated:
+
+1. **Pass 1** — `{% include %}` directives are expanded. All `{{ }}` expressions are left as-is.
+2. **`vars_files` and `vars` extraction** — `vars_files` paths and `project.vars` definitions are read from the fully-inlined text.
+3. **`vars_files` are loaded** — top-level keys (e.g. `all.hosts.worker.ansible_host`) become Jinja2 globals.
+4. **`vars` are resolved** — each variable can reference earlier vars and any key from `vars_files`.
+5. **Pass 2** — the final template is rendered with all variables in scope.
+
+This means a `vars` entry can safely reference inventory data loaded from `vars_files`:
+
+```yaml
+vars_files:
+  - ansible/inventory.yaml    # defines all.hosts.worker.ansible_host
+
+vars:
+  worker_user: "{{ env.USER }}"
+  worker_docker_host: "ssh://{{ worker_user }}@{{ all.hosts.worker.ansible_host }}"
+```
 
 ```yaml
 # Optional Ansible integration block (outside project:)
