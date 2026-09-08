@@ -175,12 +175,12 @@ dockyman build
 dockyman build --build-profiles build,build-base
 ```
 
-`--build-profiles` adds profiles to the node/project `build_profiles` defined in `dockyman.yaml`.
-This means configured profiles are kept, and any extra profiles from the CLI are appended (deduplicated, preserving order).
+`--build-profiles` overrides node/project `build_profiles` for this invocation.
+When set, only the profiles passed on the CLI are used (deduplicated, preserving order).
 
 | Option | Description |
 |---|---|
-| `--build-profiles PROFILES` | Comma-separated profile names to add to configured `build_profiles`. Can be repeated. |
+| `--build-profiles PROFILES` | Comma-separated profile names to use for this build. Overrides configured `build_profiles`. Can be repeated. |
 
 ---
 

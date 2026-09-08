@@ -21,10 +21,8 @@ def _add_node_arg(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def _parse_csv_profiles(values: list[str] | None) -> list[str]:
+def _parse_csv_profiles(values: list[str]) -> list[str]:
     """Parse repeated comma-separated profile options into a flat list."""
-    if not values:
-        return []
     profiles: list[str] = []
     for raw in values:
         for item in raw.split(","):
@@ -76,7 +74,7 @@ def main(argv: list[str] | None = None) -> None:
         action="append",
         default=None,
         metavar="PROFILES",
-        help="Comma-separated profile names to add to configured build_profiles (can be repeated).",
+        help="Comma-separated profile names to use for this build (overrides configured build_profiles; can be repeated).",
     )
 
     # -- run -------------------------------------------------------------------
@@ -169,10 +167,14 @@ def main(argv: list[str] | None = None) -> None:
         case "push":
             ok = push(project, dry_run=dry)
         case "build":
-            build_profile_additions = _parse_csv_profiles(args.build_profiles)
+            build_profile_override = (
+                _parse_csv_profiles(args.build_profiles)
+                if args.build_profiles is not None
+                else None
+            )
             ok = run_playbooks(project, hook="before_build", dry_run=dry)
             ok = build(project, dry_run=dry,
-                       build_profile_additions=build_profile_additions) and ok
+                       build_profile_override=build_profile_override) and ok
         case "run":
             log_dir = args.log_output if args.log_output else (project.container_log_dir or None)
             ok = run_playbooks(project, hook="before_run", dry_run=dry)

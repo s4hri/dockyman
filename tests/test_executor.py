@@ -127,8 +127,8 @@ class TestBuildComposeCmd:
         assert "--env-file /project/.env.local" in cmd
 
 
-class TestBuildProfileAdditions:
-    def test_build_additional_profiles_are_merged(self, monkeypatch: pytest.MonkeyPatch):
+class TestBuildProfileOverride:
+    def test_build_profiles_are_overridden(self, monkeypatch: pytest.MonkeyPatch):
         node = Node(node_id="n", compose_files=["compose.yaml"], build_profiles=["build"])
         project = _make_project(nodes=[node])
         captured: list[str] = []
@@ -139,7 +139,7 @@ class TestBuildProfileAdditions:
 
         monkeypatch.setattr(executor, "_run_shell", _fake_run_shell)
 
-        ok = executor.build(project, build_profile_additions=["build-base"])
+        ok = executor.build(project, build_profile_override=["cacca"])
 
         assert ok is True
         profiles = [
@@ -148,9 +148,9 @@ class TestBuildProfileAdditions:
             for i, token in enumerate(parts)
             if token == "--profile"
         ]
-        assert profiles == ["build", "build-base"]
+        assert profiles == ["cacca"]
 
-    def test_build_additional_profiles_are_deduplicated(self, monkeypatch: pytest.MonkeyPatch):
+    def test_build_profile_override_is_deduplicated(self, monkeypatch: pytest.MonkeyPatch):
         node = Node(node_id="n", compose_files=["compose.yaml"], build_profiles=["build"])
         project = _make_project(nodes=[node])
         captured: list[str] = []
@@ -161,7 +161,7 @@ class TestBuildProfileAdditions:
 
         monkeypatch.setattr(executor, "_run_shell", _fake_run_shell)
 
-        ok = executor.build(project, build_profile_additions=["build", "build-base"])
+        ok = executor.build(project, build_profile_override=["cacca", "cacca", "base"])
 
         assert ok is True
         profiles = [
@@ -170,4 +170,4 @@ class TestBuildProfileAdditions:
             for i, token in enumerate(parts)
             if token == "--profile"
         ]
-        assert profiles == ["build", "build-base"]
+        assert profiles == ["cacca", "base"]
