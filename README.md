@@ -173,14 +173,19 @@ Run `docker compose build` on every node using `common_shell_prefix`, `build_she
 ```bash
 dockyman build
 dockyman build --build-profiles build,build-base
+dockyman build --build-services env-base-image
+dockyman build --build-profiles build --build-services env-base-image
 ```
 
 `--build-profiles` overrides node/project `build_profiles` for this invocation.
 When set, only the profiles passed on the CLI are used (deduplicated, preserving order).
+`--build-services` limits the build to the selected Compose services, independently
+of the services defined by the selected profiles.
 
 | Option | Description |
 |---|---|
 | `--build-profiles PROFILES` | Comma-separated profile names to use for this build. Overrides configured `build_profiles`. Can be repeated. |
+| `--build-services SERVICES` | Comma-separated service names to build. Can be repeated. |
 
 ---
 

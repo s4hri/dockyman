@@ -76,6 +76,13 @@ def main(argv: list[str] | None = None) -> None:
         metavar="PROFILES",
         help="Comma-separated profile names to use for this build (overrides configured build_profiles; can be repeated).",
     )
+    build_parser.add_argument(
+        "--build-services",
+        action="append",
+        default=None,
+        metavar="SERVICES",
+        help="Comma-separated service names to build (can be repeated).",
+    )
 
     # -- run -------------------------------------------------------------------
     run_parser = sub.add_parser("run", help="Start services on all nodes.")
@@ -172,9 +179,15 @@ def main(argv: list[str] | None = None) -> None:
                 if args.build_profiles is not None
                 else None
             )
+            build_services = (
+                _parse_csv_profiles(args.build_services)
+                if args.build_services is not None
+                else None
+            )
             ok = run_playbooks(project, hook="before_build", dry_run=dry)
             ok = build(project, dry_run=dry,
-                       build_profile_override=build_profile_override) and ok
+                       build_profile_override=build_profile_override,
+                       build_services=build_services) and ok
         case "run":
             log_dir = args.log_output if args.log_output else (project.container_log_dir or None)
             ok = run_playbooks(project, hook="before_run", dry_run=dry)

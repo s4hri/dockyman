@@ -171,3 +171,22 @@ class TestBuildProfileOverride:
             if token == "--profile"
         ]
         assert profiles == ["cacca", "base"]
+
+    def test_build_services_are_appended_after_build_args(self, monkeypatch: pytest.MonkeyPatch):
+        node = Node(node_id="n", compose_files=["compose.yaml"],
+                    build_profiles=["base"], build_args="--no-cache")
+        project = _make_project(nodes=[node])
+        captured: list[str] = []
+
+        def _fake_run_shell(cmd: str, cwd: str | None = None, dry_run: bool = False) -> int:
+            captured.append(cmd)
+            return 0
+
+        monkeypatch.setattr(executor, "_run_shell", _fake_run_shell)
+
+        ok = executor.build(project, build_services=["env-base-image", "env-base-image"])
+
+        assert ok is True
+        assert captured == [
+            "docker compose -f /project/compose.yaml --profile base build --no-cache env-base-image"
+        ]

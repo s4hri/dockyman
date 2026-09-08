@@ -213,11 +213,13 @@ def push(project: Project, dry_run: bool = False) -> bool:
 
 
 def build(project: Project, dry_run: bool = False,
-        build_profile_override: list[str] | None = None) -> bool:
+        build_profile_override: list[str] | None = None,
+        build_services: list[str] | None = None) -> bool:
     """Run ``docker compose --profile build build`` on every node.
 
     When *build_profile_override* is provided, only those profiles are used
     for this build invocation (deduplicated while preserving order).
+    When *build_services* is provided, only those services are built.
 
     Returns True if all builds succeeded.
     """
@@ -242,8 +244,11 @@ def build(project: Project, dry_run: bool = False,
         profiles = node.build_profiles
         if build_profile_override is not None:
             profiles = list(dict.fromkeys(build_profile_override))
+        services = list(dict.fromkeys(build_services or []))
         cmd = _build_compose_cmd(project, node, "build", command_type="build",
                                  profile_override=profiles)
+        if services:
+            cmd = " ".join([cmd, *services])
         rc = _run_shell(cmd, dry_run=dry_run)
         if rc == 0:
             logger.ok("build succeeded")
