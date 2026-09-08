@@ -172,7 +172,15 @@ Run `docker compose build` on every node using `common_shell_prefix`, `build_she
 
 ```bash
 dockyman build
+dockyman build --build-profiles build,build-base
 ```
+
+`--build-profiles` adds profiles to the node/project `build_profiles` defined in `dockyman.yaml`.
+This means configured profiles are kept, and any extra profiles from the CLI are appended (deduplicated, preserving order).
+
+| Option | Description |
+|---|---|
+| `--build-profiles PROFILES` | Comma-separated profile names to add to configured `build_profiles`. Can be repeated. |
 
 ---
 

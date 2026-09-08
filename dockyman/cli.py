@@ -21,6 +21,19 @@ def _add_node_arg(parser: argparse.ArgumentParser) -> None:
     )
 
 
+def _parse_csv_profiles(values: list[str] | None) -> list[str]:
+    """Parse repeated comma-separated profile options into a flat list."""
+    if not values:
+        return []
+    profiles: list[str] = []
+    for raw in values:
+        for item in raw.split(","):
+            profile = item.strip()
+            if profile:
+                profiles.append(profile)
+    return profiles
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(
         prog="dockyman",
@@ -57,7 +70,14 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("push", help="Push images on all nodes.")
 
     # -- build -----------------------------------------------------------------
-    sub.add_parser("build", help="Build images on all nodes.")
+    build_parser = sub.add_parser("build", help="Build images on all nodes.")
+    build_parser.add_argument(
+        "--build-profiles",
+        action="append",
+        default=None,
+        metavar="PROFILES",
+        help="Comma-separated profile names to add to configured build_profiles (can be repeated).",
+    )
 
     # -- run -------------------------------------------------------------------
     run_parser = sub.add_parser("run", help="Start services on all nodes.")
@@ -149,8 +169,10 @@ def main(argv: list[str] | None = None) -> None:
         case "push":
             ok = push(project, dry_run=dry)
         case "build":
+            build_profile_additions = _parse_csv_profiles(args.build_profiles)
             ok = run_playbooks(project, hook="before_build", dry_run=dry)
-            ok = build(project, dry_run=dry) and ok
+            ok = build(project, dry_run=dry,
+                       build_profile_additions=build_profile_additions) and ok
         case "run":
             log_dir = args.log_output if args.log_output else (project.container_log_dir or None)
             ok = run_playbooks(project, hook="before_run", dry_run=dry)

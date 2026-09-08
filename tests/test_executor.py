@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dockyman.executor as executor
 import pytest
 
 from dockyman.config import Node, Project
@@ -124,3 +125,49 @@ class TestBuildComposeCmd:
         cmd = _build_compose_cmd(project, node, "up -d", command_type="run")
         assert "--env-file /project/.env" in cmd
         assert "--env-file /project/.env.local" in cmd
+
+
+class TestBuildProfileAdditions:
+    def test_build_additional_profiles_are_merged(self, monkeypatch: pytest.MonkeyPatch):
+        node = Node(node_id="n", compose_files=["compose.yaml"], build_profiles=["build"])
+        project = _make_project(nodes=[node])
+        captured: list[str] = []
+
+        def _fake_run_shell(cmd: str, cwd: str | None = None, dry_run: bool = False) -> int:
+            captured.append(cmd)
+            return 0
+
+        monkeypatch.setattr(executor, "_run_shell", _fake_run_shell)
+
+        ok = executor.build(project, build_profile_additions=["build-base"])
+
+        assert ok is True
+        profiles = [
+            parts[i + 1]
+            for parts in [captured[0].split()]
+            for i, token in enumerate(parts)
+            if token == "--profile"
+        ]
+        assert profiles == ["build", "build-base"]
+
+    def test_build_additional_profiles_are_deduplicated(self, monkeypatch: pytest.MonkeyPatch):
+        node = Node(node_id="n", compose_files=["compose.yaml"], build_profiles=["build"])
+        project = _make_project(nodes=[node])
+        captured: list[str] = []
+
+        def _fake_run_shell(cmd: str, cwd: str | None = None, dry_run: bool = False) -> int:
+            captured.append(cmd)
+            return 0
+
+        monkeypatch.setattr(executor, "_run_shell", _fake_run_shell)
+
+        ok = executor.build(project, build_profile_additions=["build", "build-base"])
+
+        assert ok is True
+        profiles = [
+            parts[i + 1]
+            for parts in [captured[0].split()]
+            for i, token in enumerate(parts)
+            if token == "--profile"
+        ]
+        assert profiles == ["build", "build-base"]

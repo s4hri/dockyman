@@ -212,8 +212,13 @@ def push(project: Project, dry_run: bool = False) -> bool:
     return all_ok
 
 
-def build(project: Project, dry_run: bool = False) -> bool:
+def build(project: Project, dry_run: bool = False,
+          build_profile_additions: list[str] | None = None) -> bool:
     """Run ``docker compose --profile build build`` on every node.
+
+    When *build_profile_additions* is provided, those profiles are appended to
+    each node's configured ``build_profiles`` and deduplicated while preserving
+    order.
 
     Returns True if all builds succeeded.
     """
@@ -235,7 +240,9 @@ def build(project: Project, dry_run: bool = False) -> bool:
                 all_ok = False
                 print()
                 continue
-        cmd = _build_compose_cmd(project, node, "build", command_type="build")
+        merged_profiles = list(dict.fromkeys(node.build_profiles + (build_profile_additions or [])))
+        cmd = _build_compose_cmd(project, node, "build", command_type="build",
+                     profile_override=merged_profiles)
         rc = _run_shell(cmd, dry_run=dry_run)
         if rc == 0:
             logger.ok("build succeeded")
