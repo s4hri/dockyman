@@ -190,3 +190,22 @@ class TestBuildProfileOverride:
         assert captured == [
             "docker compose -f /project/compose.yaml --profile base build --no-cache env-base-image"
         ]
+
+    def test_build_services_replace_configured_service_targets(self, monkeypatch: pytest.MonkeyPatch):
+        node = Node(node_id="n", compose_files=["compose.yaml"],
+                    build_args="--no-cache main-image")
+        project = _make_project(nodes=[node])
+        captured: list[str] = []
+
+        def _fake_run_shell(cmd: str, cwd: str | None = None, dry_run: bool = False) -> int:
+            captured.append(cmd)
+            return 0
+
+        monkeypatch.setattr(executor, "_run_shell", _fake_run_shell)
+
+        ok = executor.build(project, build_services=["env-base-image"])
+
+        assert ok is True
+        assert captured == [
+            "docker compose -f /project/compose.yaml build --no-cache env-base-image"
+        ]

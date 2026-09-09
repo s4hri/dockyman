@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shlex
 import subprocess
 import signal
 
@@ -137,6 +138,22 @@ def _build_compose_cmd(project: Project, node: Node, action: str, command_type: 
     return " ".join(cmd_parts)
 
 
+def _build_options(args: str) -> str:
+    """Return only option tokens from configured ``docker compose build`` args."""
+    option_args_with_values = {"--build-arg", "--builder", "--memory", "--progress", "--provenance", "--sbom", "--ssh"}
+    tokens = shlex.split(args)
+    options: list[str] = []
+    expects_value = False
+    for token in tokens:
+        if expects_value:
+            options.append(token)
+            expects_value = False
+        elif token.startswith("-"):
+            options.append(token)
+            expects_value = token.split("=", 1)[0] in option_args_with_values and "=" not in token
+    return " ".join(shlex.quote(token) for token in options)
+
+
 # ── Public commands ──────────────────────────────────────────────────────────
 
 
@@ -248,6 +265,11 @@ def build(project: Project, dry_run: bool = False,
         cmd = _build_compose_cmd(project, node, "build", command_type="build",
                                  profile_override=profiles)
         if services:
+            build_options = _build_options(node.build_args)
+            if node.build_args.strip():
+                cmd = cmd.removesuffix(f" {node.build_args.strip()}")
+            if build_options:
+                cmd = f"{cmd} {build_options}"
             cmd = " ".join([cmd, *services])
         rc = _run_shell(cmd, dry_run=dry_run)
         if rc == 0:
