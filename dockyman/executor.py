@@ -185,20 +185,23 @@ def status(project: Project, dry_run: bool = False) -> bool:
 
 
 def pull(project: Project, dry_run: bool = False) -> bool:
-    """Run ``docker compose pull`` on every node.
+    """Pull only missing images with ``docker compose`` on every node.
 
     Uses ``pull_profiles`` when set; falls back to ``run_profiles`` otherwise.
-    Returns True if all pulls succeeded.
+    Existing local images are skipped and reported by Docker Compose. Returns
+    True if all pull operations succeeded.
     """
-    logger.header(f"Pulling images for project '{project.name}' …")
+    logger.header(f"Checking local images for project '{project.name}' …")
     all_ok = True
 
     for node in project.nodes:
         logger.node_header(node.node_id)
         cmd = _build_compose_cmd(project, node, "pull", command_type="pull")
+        # Append this after configured pull_args so it cannot be overridden.
+        cmd = f"{cmd} --policy missing"
         rc = _run_shell(cmd, dry_run=dry_run)
         if rc == 0:
-            logger.ok("pull succeeded")
+            logger.ok("missing images pulled; local images skipped")
         else:
             logger.fail("pull failed")
             all_ok = False

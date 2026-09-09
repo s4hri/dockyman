@@ -209,3 +209,21 @@ class TestBuildProfileOverride:
         assert captured == [
             "docker compose -f /project/compose.yaml build --no-cache env-base-image"
         ]
+
+
+class TestPull:
+    def test_pull_uses_missing_policy_after_configured_args(self, monkeypatch: pytest.MonkeyPatch):
+        node = Node(node_id="n", compose_files=["compose.yaml"], pull_args="--policy always")
+        project = _make_project(nodes=[node])
+        captured: list[str] = []
+
+        def _fake_run_shell(cmd: str, cwd: str | None = None, dry_run: bool = False) -> int:
+            captured.append(cmd)
+            return 0
+
+        monkeypatch.setattr(executor, "_run_shell", _fake_run_shell)
+
+        assert executor.pull(project) is True
+        assert captured == [
+            "docker compose -f /project/compose.yaml pull --policy always --policy missing"
+        ]
