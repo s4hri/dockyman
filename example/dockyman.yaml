@@ -141,13 +141,17 @@ project:
       # Set pull_profiles: [] to pull all services with no profile filter.
       # pull_profiles: []
       # Extra CLI args appended to `docker compose pull` (omit to use no extra args).
-      # pull_args: "--remove-orphans"
+      # Use "--policy missing" to skip images that already exist on the node,
+      # e.g. to avoid overwriting local builds with registry versions.
+      # pull_args: "--policy missing"
 
       # ── Push settings ──────────────────────────────────────────────────
       # Set push_profiles: [] to push all services with no profile filter.
       # push_profiles: []
       # Extra CLI args appended to `docker compose push` (omit to use no extra args).
-      # push_args: "--remove-orphans"
+      # Use "--ignore-missing" to skip images not available locally
+      # instead of failing the push.
+      # push_args: "--ignore-missing"
 
       # ── Down settings ──────────────────────────────────────────────────
       # Set down_profiles: [] to stop all services with no profile filter.
